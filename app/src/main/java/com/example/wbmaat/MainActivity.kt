@@ -1,10 +1,12 @@
 package com.example.wbmaat
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.content.Intent
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,98 +23,103 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.livedata.observeAsState
+import android.widget.Toast
 
 class MainActivity : ComponentActivity() {
-
+    private lateinit var db: VehicleDatabase
     private val permissions = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        // Background location (Android 10+). You still must guide users to grant it in Settings after first grant.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             add(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         }
-        // Notifications (Android 13+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
+    // ===== Permission request launcher =====
     private val requestPerms =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-            // if fine location granted, we can start service
-            if (hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            val fineLocationGranted = results[Manifest.permission.ACCESS_FINE_LOCATION] ?: false
+            if (fineLocationGranted) {
                 startTrackingService()
+            } else {
+                // Ask again automatically until granted
+                checkAndRequestPermissions()
             }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        val savedVehicle = prefs.getString("vehicle_no", null)
+        val savedMobile = prefs.getString("mobile_no", null)
+        val isSync = prefs.getString("isSync", null)
+
+        // Request permissions immediately on app start
+        checkAndRequestPermissions()
 
         // Read existing CSV once for initial UI
         val initialHistory = readCsvData(this)
-
+        db = VehicleDatabase.getDatabase(this)
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val currentSpeed by SpeedDataManager.currentSpeed.observeAsState(0.0)
-                    var isTracking by remember { mutableStateOf(false) }
+                    var isTracking by remember { mutableStateOf(hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) }
                     var showHistory by remember { mutableStateOf(false) }
                     var history by remember { mutableStateOf(initialHistory) }
 
-                    // Update history whenever speed changes (appends in service)
                     LaunchedEffect(currentSpeed) {
                         history = readCsvData(this@MainActivity)
+                        Log.e("UploadError", "$history")
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "Current Speed: ${"%.2f".format(currentSpeed)} km/h",
-                            style = MaterialTheme.typography.headlineMedium
-                        )
+                    if (!savedVehicle.isNullOrBlank() && !savedMobile.isNullOrBlank()) {
+                        fetchVehicleDetails(savedVehicle) { success, dataOrMsg ->
+                            if (success) {
+                                val result = dataOrMsg as Map<String, Any>
 
-                        Spacer(Modifier.height(16.dp))
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Button(onClick = {
-                                if (!isTracking) {
-                                    if (hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                                        startTrackingService()
-                                        isTracking = true
-                                    } else {
-                                        requestPerms.launch(permissions.toTypedArray())
-                                    }
-                                } else {
-                                    stopTrackingService()
-                                    isTracking = false
-                                }
-                            }) {
-                                Text(if (isTracking) "Stop Tracking" else "Start Tracking")
-                            }
+                                prefs.edit()
+                                    .putString("vehicle_no", result["vehicle_no"].toString())
+                                    .putString("isSync",result["sync"].toString())
+                                    .apply()
+                                Log.d("API", "✅ vehicle details Get successfull")
+                            } else {
+                                Log.d("API", "✅ vehicle details Get API: $dataOrMsg")
 
-                            Spacer(Modifier.width(12.dp))
-
-                            Button(onClick = { showHistory = !showHistory }) {
-                                Text(if (showHistory) "Hide History" else "Show History")
                             }
                         }
 
-                        Spacer(Modifier.height(16.dp))
 
-                        if (showHistory) {
-                            LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                                items(history) { line ->
-                                    Text(line)
-                                }
+                        HomeScreen(savedVehicle, savedMobile)
+
+                        // ✅ Auto upload when home is loaded
+                        uploadSpeedLogs(this, savedVehicle) { success, message ->
+                            runOnUiThread {
+                               // Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                             }
                         }
+                    } else {
+                        VehicleNumberForm()
                     }
+
+
+
+
                 }
             }
+        }
+    }
+
+    // ===== Permission check & request =====
+    private fun checkAndRequestPermissions() {
+        if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            requestPerms.launch(permissions.toTypedArray())
+        } else {
+            startTrackingService()
         }
     }
 
