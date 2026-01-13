@@ -1,4 +1,4 @@
-package com.example.wbmaat
+package com.example.maat
 
 import org.junit.Test
 

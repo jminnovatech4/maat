@@ -1,4 +1,4 @@
-package com.example.wbmaat
+package com.example.maat.data
 
 import android.content.Context
 import android.util.Log
@@ -104,10 +104,14 @@ object ApiManager {
                 val saveInterval = data?.optLong("push_save_SAVE_INTERVAL_MS", 60000)
                 val sendInterval = data?.optLong("push_SEND_INTERVAL_MS", 60000)
 
+                // ⭐ NEW
+                val galleryEnabled = data?.optInt("Oxy_Gallery", 0) ?: 0
+
                 val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                 prefs.edit()
                     .putLong("push_save_interval", saveInterval ?: 60000)
                     .putLong("push_send_interval", sendInterval ?: 60000)
+                    .putInt("oxy_gallery", galleryEnabled)   // ⭐ SAVE GALLERY CONTROL
                     .apply()
 
                 onResult(true, body)
@@ -116,6 +120,11 @@ object ApiManager {
                 onResult(false, e.message ?: "Error")
             }
         }.start()
+    }
+
+    fun isGalleryEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        return prefs.getInt("oxy_gallery", 0) == 1
     }
 
 

@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "com.example.wbmaat"
+    namespace = "com.example.maat"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.wbmaat"
+        applicationId = "com.example.maat"
         minSdk = 28
         targetSdk = 35
-        versionCode = 10
-        versionName = "10.0"
+        versionCode = 12
+        versionName = "12.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -49,6 +49,8 @@ dependencies {
 
     // Location (make sure libs.versions.toml defines this, otherwise hardcode version)
     implementation(libs.play.services.location)
+    implementation(libs.androidx.compose.runtime)
+    implementation(libs.androidx.compose.foundation)
 
     // Compose BOM (centralized versioning)
     val composeBom = platform("androidx.compose:compose-bom:2024.06.00")

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "wbmaat"
+rootProject.name = "maat"
 include(":app")

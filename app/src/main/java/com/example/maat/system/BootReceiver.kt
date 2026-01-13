@@ -1,4 +1,4 @@
-package com.example.wbmaat
+package com.example.maat.system
 
 import android.content.BroadcastReceiver
 import android.content.Context

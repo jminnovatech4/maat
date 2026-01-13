@@ -1,13 +1,12 @@
-// Vehicle.kt
-package com.example.wbmaat
+package com.example.maat.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "vehicles")
-data class Vehicle(
+data class VehicleEntity(
     @PrimaryKey val vehicleNo: String,
     val mobile: String,
     val otp: String,
-    val detailsJson: String // save all vehicle data as JSON
+    val detailsJson: String
 )
